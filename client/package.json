@@ -26,7 +26,7 @@
     "@typescript/native": "npm:typescript@~7.1.0",
     "@vitejs/plugin-vue": "^6.0.0",
     "@vue/tsconfig": "^0.9.0",
-    "sass": "^1.89.2",
+    "sass": "^2.0.0",
     "sass-loader": "^17.0.0",
     "typescript": "npm:@typescript/typescript6@~6.0.2",
     "vite": "^8.0.0",
