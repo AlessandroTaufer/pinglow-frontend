@@ -5,7 +5,7 @@ WORKDIR /app
 
 # Install dependencies
 COPY client/ .
-RUN npm install
+RUN npm ci
 
 RUN npm run build
 
@@ -22,7 +22,7 @@ COPY --from=builder /app/dist ./dist
 COPY server/ .
 
 # Install only express-related deps (optional optimization)
-RUN npm install
+RUN npm ci
 
 EXPOSE 80
 
