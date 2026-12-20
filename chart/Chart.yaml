@@ -1,4 +1,4 @@
-apiVersion: v2
+git apiVersion: v2
 name: pinglow-frontend
 description: A Helm chart for Pinglow Frontend
 
@@ -6,7 +6,7 @@ type: application
 
 version: 0.1.2
 
-appVersion: "0.11.0"
+appVersion: "0.11.1"
 
 home: https://github.com/sbettid/pinglow-frontend
 sources:
