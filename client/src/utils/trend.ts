@@ -1,3 +1,4 @@
+import { thresholdOf } from '@/types/PerformanceData';
 import { statusMeta } from './status';
 
 export const BARS = 60;
@@ -97,7 +98,12 @@ export function sparkFromPerf(perf: Record<string, Record<string, number>>, rang
         .map(([ts, values]) => ({ t: Date.parse(ts), values }))
         .filter(p => p.t >= since)
         .sort((a, b) => a.t - b.t);
-    const metric = points.flatMap(p => Object.keys(p.values))[0];
+    // Newest result decides (a check may change what it reports) once it can draw a line; sorted because the
+    // API's key order isn't stable. Until then (e.g. right after a rename) the metric with most points.
+    const count = (m: string) => points.filter(p => m in p.values).length;
+    const names = [...new Set(points.flatMap(p => Object.keys(p.values)))].filter(k => !thresholdOf(k)).sort();
+    const newest = Object.keys(points[points.length - 1]?.values ?? {}).filter(k => !thresholdOf(k)).sort()[0];
+    const metric = newest && count(newest) >= 2 ? newest : names.sort((a, b) => count(b) - count(a))[0] ?? newest;
     if (!metric) return { spark: null, sparkTimes: null, metric: null, last: null };
 
     const series = points.flatMap(p => (metric in p.values ? [{ t: p.t, v: p.values[metric]! }] : []));

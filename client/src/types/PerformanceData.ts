@@ -6,12 +6,21 @@ export interface PerformanceData {
     }
 }
 
+export type Threshold = 'warn' | 'crit';
+
 interface PerformanceDataset {
     label: string;
     data: Point[];
     borderColor: string;
     backgroundColor: string;
     tension: number;
+    threshold?: Threshold;
+}
+
+// Checks report thresholds as extra metrics, e.g. temp=46,temp_warn=70,temp_crit=80.
+export function thresholdOf(metric: string): Threshold | undefined {
+    const m = /_(warn|crit)$/.exec(metric);
+    return m ? (m[1] as Threshold) : undefined;
 }
 
 const DISTINCT_COLORS = [
@@ -51,11 +60,18 @@ export function mapPerformanceData(apiData: Record<string, Record<string, number
         }
     }
 
-    return Object.entries(metricsMap).map(([label, data]) => ({
-        label,
-        data,
-        borderColor: getNextDistinctColor(),
-        backgroundColor: 'transparent',
-        tension: 0,
-    }));
+    // Sorted: the API's key order changes between results, and colors must not.
+    return Object.entries(metricsMap)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([label, data]) => {
+            const threshold = thresholdOf(label);
+            return {
+                label,
+                data,
+                borderColor: threshold ? '' : getNextDistinctColor(),
+                backgroundColor: 'transparent',
+                tension: 0,
+                ...(threshold && { threshold }),
+            };
+        });
 }

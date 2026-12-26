@@ -1,5 +1,5 @@
 <template>
-  <div class="output-block" :class="{ boxed, collapsed: long && !expanded }">
+  <div class="output-block" :class="{ collapsed: long && !expanded }">
     <pre class="mono text">{{ shown }}</pre>
     <div class="actions">
       <button v-if="long" class="btn ghost small" @click.stop="expanded = !expanded">
@@ -15,7 +15,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-const props = withDefaults(defineProps<{ text: string | null | undefined; boxed?: boolean; lines?: number }>(), { boxed: false, lines: 3 })
+const props = withDefaults(defineProps<{ text: string | null | undefined; lines?: number }>(), { lines: 3 })
 
 const expanded = ref(false)
 const copied = ref(false)
@@ -47,7 +47,6 @@ async function copy() {
 
 <style scoped>
 .output-block { position: relative; display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
-.output-block.boxed { padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); }
 .text { flex: 1 1 auto; min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.5; color: var(--text); }
 .actions { flex: 0 0 auto; display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
 .output-block:hover .actions, .output-block:focus-within .actions, .collapsed .actions { opacity: 1; }

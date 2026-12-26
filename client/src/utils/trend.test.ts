@@ -44,6 +44,33 @@ describe('sparkFromPerf', () => {
         expect(result.last).toBe(50);
     });
 
+    it('follows the newest result when a check changes what it reports', () => {
+        const result = sparkFromPerf({
+            '2026-01-01T12:00:00Z': { rtt_ms: 15 },
+            '2026-01-01T18:00:00Z': { rtt_ms: 16, loss_pct: 0 },
+            '2026-01-01T20:00:00Z': { rtt_ms: 14, loss_pct: 20 },
+        }, 24 * H, now);
+        expect(result.metric).toBe('loss_pct');
+        expect(result.spark).toEqual([0, 20]);
+    });
+
+    it('keeps the old metric until a renamed one can draw a line', () => {
+        const result = sparkFromPerf({
+            '2026-01-01T12:00:00Z': { cpu: 3 },
+            '2026-01-01T18:00:00Z': { cpu: 4 },
+            '2026-01-01T20:00:00Z': { cpu_pct: 5 },
+        }, 24 * H, now);
+        expect(result.metric).toBe('cpu');
+    });
+
+    it('never picks a threshold as the sparkline metric', () => {
+        const result = sparkFromPerf({
+            '2026-01-01T12:00:00Z': { temp: 40, temp_crit: 80, temp_warn: 70 },
+            '2026-01-01T18:00:00Z': { temp: 50, temp_crit: 80, temp_warn: 70 },
+        }, 24 * H, now);
+        expect(result.metric).toBe('temp');
+    });
+
     it('returns no sparkline without enough data', () => {
         expect(sparkFromPerf({}, H, now).spark).toBeNull();
         expect(sparkFromPerf({ '2026-01-01T23:30:00Z': { temp: 40 } }, H, now)).toMatchObject({ spark: null, last: 40 });

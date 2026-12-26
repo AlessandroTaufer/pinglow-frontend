@@ -15,4 +15,10 @@ describe('units', () => {
         expect(formatMetric(0.4213, 'load1')).toBe('0.42');
         expect(formatMetric(null, 'temp')).toBe('—');
     });
+
+    it('formats fan speeds in RPM', () => {
+        expect(metricUnit('fan_rpm')).toBe('RPM');
+        expect(formatMetric(2683.4, 'fan_rpm')).toBe('2683 RPM');
+        expect(formatMetric(7.62, 'cpu_pct_warn')).toBe('7.6%');
+    });
 });

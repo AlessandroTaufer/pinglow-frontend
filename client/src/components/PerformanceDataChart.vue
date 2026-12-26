@@ -37,6 +37,8 @@ import zoomPlugin from 'chartjs-plugin-zoom'
 import 'chartjs-adapter-date-fns'
 import { computed, ref, watch } from 'vue'
 import { formatMetric, metricUnit } from '@/utils/units'
+import '@/utils/sameTime'
+import type { Threshold } from '@/types/PerformanceData'
 
 ChartJS.register(Tooltip, Legend, LineElement, PointElement, LinearScale, TimeScale, Filler, zoomPlugin)
 
@@ -51,23 +53,42 @@ const RANGES = [
 ]
 const range = ref('24h')
 const zoomed = ref(false)
+// Legend clicks toggle lines into a focus set (fading the rest) instead of hiding them; empty set shows all.
+const focused = ref<string[]>([])
+const groupOf = (label: unknown) => String(label).replace(/_(warn|crit)$/, '')
+const faded = (label: unknown) => focused.value.length > 0 && !focused.value.includes(String(label))
+const fade = (color: string) => /^#[0-9a-f]{6}$/i.test(color) ? `${color}33` : color
 const lineChart = ref<ChartComponentRef<'line'> | null>(null)
 
 const visibleDatasets = computed(() => {
   const ms = RANGES.find(r => r.label === range.value)?.ms ?? Infinity
   const since = Date.now() - ms
-  return props.data.datasets
-    .map(d => ({
-      ...d,
-      data: [...d.data].filter(p => (p.x as number) >= since).sort((a, b) => (a.x as number) - (b.x as number)),
-      borderWidth: 1.5,
-      pointRadius: 0,
-      pointHoverRadius: 3,
-    }))
+  const sets = props.data.datasets
+    .map(d => {
+      const threshold = (d as { threshold?: Threshold }).threshold
+      return {
+        ...d,
+        data: [...d.data].filter(p => (p.x as number) >= since).sort((a, b) => (a.x as number) - (b.x as number)),
+        borderWidth: threshold ? 1 : 1.5,
+        pointRadius: 0,
+        pointHoverRadius: threshold ? 0 : 3,
+        ...(threshold && { borderColor: css(threshold === 'warn' ? '--warning' : '--critical'), borderDash: [5, 4] }),
+      }
+    })
     .filter(d => d.data.length > 0)
+  // Thresholds may have been reported later than their metric and rarely change: draw each across its metric's span.
+  return sets.map(d => {
+    const dim = faded(d.label) ? { borderColor: fade(String(d.borderColor)) } : {}
+    if (!(d as { threshold?: Threshold }).threshold) return { ...d, ...dim }
+    const base = sets.find(b => b.label === groupOf(d.label))
+    const xs = (base ?? d).data.map(p => p.x as number)
+    const y = d.data.at(-1)!.y
+    return { ...d, ...dim, data: [{ x: Math.min(...xs), y }, { x: Math.max(...xs), y }] }
+  })
 })
 
 watch(range, () => { zoomed.value = false })
+watch(() => props.data, () => { focused.value = [] })
 
 function css(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -80,7 +101,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
     responsive: true,
     maintainAspectRatio: false,
     animation: false,
-    interaction: { mode: 'index', intersect: false },
+    interaction: { mode: 'sameTime', intersect: false },
     scales: {
       x: {
         type: 'time',
@@ -90,7 +111,18 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
         time: { tooltipFormat: 'PP HH:mm:ss', displayFormats: { minute: 'HH:mm', hour: 'HH:mm', day: 'MMM d' } },
       },
       y: {
-        grace: '10%',
+        // 10% padding, but never below zero for data that can't be negative (cpu %, loss…).
+        afterDataLimits: (scale: { min: number; max: number; chart: ChartJS }) => {
+          // Focused lines get the axis to themselves (within the visible time window).
+          const x = scale.chart.scales.x
+          const ys = scale.chart.data.datasets.filter(d => focused.value.includes(String(d.label)))
+            .flatMap(d => d.data as Point[]).filter(p => !x || (p.x! >= x.min && p.x! <= x.max)).flatMap(p => p.y === null ? [] : [p.y])
+          if (ys.length) [scale.min, scale.max] = [Math.min(...ys), Math.max(...ys)]
+          const pad = (scale.max - scale.min) * 0.1 || 1
+          const nonNegative = scale.min >= 0
+          scale.max += pad
+          scale.min = nonNegative ? Math.max(0, scale.min - pad) : scale.min - pad
+        },
         grid: { color: grid, drawTicks: false },
         border: { display: false },
         ticks: {
@@ -106,7 +138,18 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
       legend: {
         position: 'bottom',
         align: 'start',
-        labels: { color: css('--text-2'), boxWidth: 10, boxHeight: 2, padding: 14, font: { size: 12 } },
+        labels: {
+          color: css('--text-2'), boxWidth: 10, boxHeight: 2, padding: 14, font: { size: 12 },
+          generateLabels: (chart: ChartJS) => ChartJS.defaults.plugins.legend.labels.generateLabels(chart)
+            .map(item => faded(item.text) ? { ...item, fontColor: css('--text-3') } : item),
+        },
+        onHover: (e: { native: Event | null }) => { (e.native?.target as HTMLElement | null)?.style.setProperty('cursor', 'pointer') },
+        onLeave: (e: { native: Event | null }) => { (e.native?.target as HTMLElement | null)?.style.removeProperty('cursor') },
+        onClick: (_e: unknown, item: { text: string }) => {
+          focused.value = focused.value.includes(item.text)
+            ? focused.value.filter(l => l !== item.text)
+            : [...focused.value, item.text]
+        },
       },
       tooltip: {
         backgroundColor: css('--surface'),
@@ -117,6 +160,7 @@ const chartOptions = computed<ChartOptions<'line'>>(() => {
         padding: 10,
         boxWidth: 8,
         boxHeight: 8,
+        filter: (item: { dataset: { label?: string } }) => !faded(item.dataset.label),
         callbacks: {
           label: (ctx: { dataset: { label?: string }; parsed: { y: number | null } }) =>
             ` ${ctx.dataset.label}: ${formatMetric(ctx.parsed.y, ctx.dataset.label)}`,

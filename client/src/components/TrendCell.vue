@@ -23,7 +23,7 @@
       </template>
       <line v-if="hover" class="cursor" :x1="hover.x" :x2="hover.x" y1="0" :y2="H" />
     </svg>
-    <span class="spark-value" :class="{ faint: valueFaint }" :title="valueTitle">{{ value }}</span>
+    <span class="spark-value" :class="{ faint: valueFaint }" :title="valueTitle">{{ value }}<span v-if="isUptime" class="up"> up</span></span>
 
     <Teleport to="body">
       <div v-if="hover" class="trend-tip" :style="{ left: `${hover.clientX}px`, top: `${hover.clientY}px` }">
@@ -91,6 +91,7 @@ const value = computed(() => {
   if (!t) return '—'
   return hasSpark.value ? formatMetric(t.last, t.metric) : formatAvailability(t.availability)
 })
+const isUptime = computed(() => !!props.trend && !hasSpark.value && props.trend.availability !== null)
 const valueFaint = computed(() => !props.trend || (!hasSpark.value && props.trend.availability === null))
 const valueTitle = computed(() => {
   const t = props.trend
@@ -145,10 +146,11 @@ function onClick() {
 .spark-area { fill: var(--tone-bg); stroke: none; }
 g:not(.tone-ok) > .spark-area { fill: color-mix(in srgb, var(--tone) 40%, transparent); }
 g:not(.tone-ok) > .spark-line { stroke-width: 2; }
-.spark-value { flex: 0 0 60px; text-align: right; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.spark-value { flex: 0 0 72px; text-align: right; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
 .spark-value.faint { color: var(--text-3); }
 .baseline { stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; }
 .cursor { stroke: var(--text-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.up { color: var(--text-3); font-weight: 400; }
 </style>
 
 <style>

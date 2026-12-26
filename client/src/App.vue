@@ -73,8 +73,8 @@
 
         <section class="summary" aria-label="Status summary">
           <div class="summary-total">
-            <span class="summary-value">{{ checksWithStatus.length }}</span>
-            <span class="summary-label">checks</span>
+            <span class="summary-value">{{ searched.length }}</span>
+            <span class="summary-label">{{ searching ? `of ${checksWithStatus.length} checks` : 'checks' }}</span>
           </div>
           <button
             v-for="s in summary"
@@ -133,7 +133,7 @@
             </colgroup>
             <thead>
               <tr>
-                <th>Status</th><th>Check</th><th>History · {{ range }}</th><th>Runs on</th><th class="num">Interval</th><th class="num">Last run</th><th class="num">Next run</th>
+                <th>Status</th><th>Check</th><th><div class="th-split"><span>History · {{ range }}</span><span>Latest</span></div></th><th>Runs on</th><th class="num">Interval</th><th class="num">Last run</th><th class="num">Next run</th>
               </tr>
             </thead>
             <TransitionGroup v-for="section in sections" :key="section.id" tag="tbody" name="row">
@@ -162,7 +162,7 @@
                   </div>
                 </td>
                 <td class="group-uptime" :title="section.uptime.total ? `${section.uptime.ok} of ${section.uptime.total} results OK over ${range}` : ''">
-                  <template v-if="section.uptime.total">{{ formatAvailability(section.uptime.ok / section.uptime.total) }}</template>
+                  <template v-if="section.uptime.total">{{ formatAvailability(section.uptime.ok / section.uptime.total) }}<span class="up"> up</span></template>
                 </td>
                 <td v-if="!narrow" colspan="4" />
               </tr>
@@ -337,9 +337,16 @@ function setRange(label: RangeLabel) {
 
 const selectedCheck = computed(() => checksWithStatus.value.find(c => c.check_name === selectedName.value) ?? null)
 
+// The search narrows the summary too; the status filter doesn't, so its buttons keep showing what each would select.
+const searched = computed(() => {
+  const { groups, ungrouped } = filterChecks(checksWithStatus.value, llamaMode.value ? '' : searchQuery.value)
+  return [...groups.flatMap(g => g.checks), ...ungrouped]
+})
+const searching = computed(() => searched.value.length !== checksWithStatus.value.length)
+
 const summary = computed(() => STATUS_ORDER.map(key => ({
   ...statusMeta(key),
-  count: checksWithStatus.value.filter(c => statusMeta(c.status).key === key).length,
+  count: searched.value.filter(c => statusMeta(c.status).key === key).length,
 })))
 
 const sections = computed(() => {
@@ -681,6 +688,8 @@ async function signOut() { await auth.logout() }
   background: var(--tone-bg); color: var(--tone); border-bottom: 1px solid color-mix(in srgb, var(--tone) 30%, transparent); font-size: 13px;
 }
 .banner b { font-weight: 600; }
+.th-split { display: flex; justify-content: space-between; gap: 12px; }
+.group-uptime .up { color: var(--text-3); font-weight: 400; }
 .group-uptime { text-align: right; padding-right: 12px !important; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .muted-tag {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; height: 18px; border-radius: 4px;

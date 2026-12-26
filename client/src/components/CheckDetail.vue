@@ -97,11 +97,6 @@
           </div>
         </div>
 
-        <template v-if="!merged">
-          <h3 class="section-title">Latest output</h3>
-          <OutputBlock :text="check.output" boxed :lines="8" />
-        </template>
-
         <template v-if="perfLoading || hasPerf">
           <h3 class="section-title">Performance</h3>
           <div class="chart-box">
@@ -364,10 +359,6 @@ async function submitResult() {
 .facts dd { margin: 0; font-size: 13px; }
 .faint { color: var(--text-3); }
 .section-title { margin: 8px 0 0; font-size: 12px; font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: 0.05em; }
-.output {
-  margin: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius);
-  background: var(--surface-2); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text);
-}
 .chart-box { height: 340px; display: flex; flex-direction: column; }
 .loading { padding: 40px 0; }
 
